@@ -32,8 +32,10 @@ def _round2(val) -> float:
 # KPI 1 — Summary / Overview
 # ---------------------------------------------------------------------------
 
+
 def compute_overview(df: pd.DataFrame) -> dict[str, Any]:
     total_sales = df["Sales"].sum()
+    print("arindam da")
     total_profit = df["Gross Profit"].sum()
     total_cost = df["Cost"].sum()
     total_units = df["Units"].sum()
