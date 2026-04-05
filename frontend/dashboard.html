@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nassau Candy — Profitability Analytics</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --accent: #f5c842;
+    --accent2: #e8834a;
+    --accent3: #6ee2b0;
+    --accent4: #7ab3f5;
+    --red: #f05a5a;
+    --text: #e8e8f0;
+    --muted: #7878a0;
+    --choc: #c8854a;
+    --sugar: #f5c842;
+    --other: #7ab3f5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  /* ---- SIDEBAR ---- */
+  #sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0;
+    width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 100;
+    padding: 0 0 24px 0;
+  }
+  .logo-block {
+    padding: 28px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-candy { font-size: 22px; font-family: 'Syne', sans-serif; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+  .logo-sub { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-top: 2px; }
+  .nav { padding: 16px 0; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-size: 13px; font-weight: 500;
+    color: var(--muted);
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(245,200,66,0.06); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-label { font-family: 'DM Sans', sans-serif; }
+  .sidebar-footer { padding: 16px 20px 0; }
+  .badge-live { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-family: 'DM Mono', monospace; color: var(--accent3); }
+  .badge-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent3); animation: pulse 1.8s infinite; display: block; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  /* ---- MAIN ---- */
+  #main { margin-left: 220px; padding: 32px 36px; }
+  /* ---- PAGES ---- */
+  .page { display: none; }
+  .page.active { display: block; }
+  /* ---- PAGE HEADER ---- */
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 700; color: var(--text); }
+  .page-sub { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: 'DM Mono', monospace; }
+  /* ---- KPI CARDS ---- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent-color, var(--accent));
+  }
+  .kpi-label { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .kpi-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; color: var(--text); }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kpi-tag { display: inline-block; font-size: 10px; font-family: 'DM Mono', monospace; padding: 2px 8px; border-radius: 20px; margin-top: 6px; }
+  .tag-green { background: rgba(110,226,176,0.12); color: var(--accent3); }
+  .tag-yellow { background: rgba(245,200,66,0.12); color: var(--accent); }
+  .tag-red { background: rgba(240,90,90,0.12); color: var(--red); }
+  /* ---- CHART PANELS ---- */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-full { margin-bottom: 20px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .panel-title {
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600;
+    color: var(--text); margin-bottom: 4px;
+  }
+  .panel-sub { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 16px; }
+  .plotly-chart { width: 100%; }
+  /* ---- TABLE ---- */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .data-table th {
+    text-align: left; padding: 10px 12px;
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1px;
+    border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(42,42,58,0.5); }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 10px; font-family: 'DM Mono', monospace; font-weight: 500;
+  }
+  .pill-choc { background: rgba(200,133,74,0.18); color: var(--choc); }
+  .pill-sugar { background: rgba(245,200,66,0.15); color: var(--sugar); }
+  .pill-other { background: rgba(122,179,245,0.15); color: var(--other); }
+  .pill-risk { background: rgba(240,90,90,0.15); color: var(--red); }
+  .pill-safe { background: rgba(110,226,176,0.12); color: var(--accent3); }
+  .margin-bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; width: 80px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .margin-fill { height: 100%; border-radius: 2px; background: var(--accent3); }
+  .margin-fill.warn { background: var(--accent); }
+  .margin-fill.danger { background: var(--red); }
+  /* ---- RISK CARDS ---- */
+  .risk-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 20px; }
+  .risk-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px;
+  }
+  .risk-card.danger { border-color: rgba(240,90,90,0.4); background: rgba(240,90,90,0.05); }
+  .risk-name { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .risk-metric { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .risk-metric span:last-child { color: var(--text); font-family: 'DM Mono', monospace; }
+  /* ---- INSIGHT BOX ---- */
+  .insight-box {
+    background: rgba(245,200,66,0.06); border: 1px solid rgba(245,200,66,0.2);
+    border-radius: 8px; padding: 16px 20px; margin-bottom: 20px;
+    font-size: 13px;
+  }
+  .insight-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+  .insight-list { list-style: none; }
+  .insight-list li { padding: 3px 0; color: var(--muted); }
+  .insight-list li span { color: var(--text); }
+  .insight-list li::before { content: '→ '; color: var(--accent); }
+  /* ---- SCROLLBAR ---- */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  /* ---- DIVIDER ---- */
+  .section-divider { height: 1px; background: var(--border); margin: 24px 0; }
+  .section-label { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 16px; margin-top: 28px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="logo-block">
+    <div class="logo-candy">🍬 Nassau Candy</div>
+    <div class="logo-sub">Profitability Intelligence</div>
+  </div>
+  <div class="nav">
+    <div class="nav-item active" onclick="showPage('overview')"><span class="nav-icon">◈</span><span class="nav-label">Overview</span></div>
+    <div class="nav-item" onclick="showPage('products')"><span class="nav-icon">◇</span><span class="nav-label">Products</span></div>
+    <div class="nav-item" onclick="showPage('divisions')"><span class="nav-icon">◉</span><span class="nav-label">Divisions</span></div>
+    <div class="nav-item" onclick="showPage('pareto')"><span class="nav-icon">◈</span><span class="nav-label">Pareto</span></div>
+    <div class="nav-item" onclick="showPage('cost')"><span class="nav-icon">◬</span><span class="nav-label">Cost Diagnostics</span></div>
+    <div class="nav-item" onclick="showPage('trend')"><span class="nav-icon">◫</span><span class="nav-label">Trend</span></div>
+  </div>
+  <div class="sidebar-footer">
+    <div class="badge-live">LIVE ANALYTICS</div>
+    <div style="font-size:10px;color:var(--muted);margin-top:6px;font-family:'DM Mono',monospace;">10,194 orders · 2024–2025</div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main id="main">
+
+<!-- ===== PAGE: OVERVIEW ===== -->
+<div class="page active" id="page-overview">
+  <div class="page-header">
+    <div class="page-title">Profitability Overview</div>
+    <div class="page-sub">POST /api/kpi/overview · Full dataset · Jan 2024 – Dec 2025</div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-color:#f5c842">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">$141.8K</div>
+      <div class="kpi-sub">10,194 orders · 38,654 units</div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#6ee2b0">
+      <div class="kpi-label">Gross Profit</div>
+      <div class="kpi-value">$93.4K</div>
+      <div class="kpi-sub">Overall margin: 65.91%</div>
+      <span class="kpi-tag tag-green">HIGH MARGIN</span>
+    </div>
+    <div class="kpi-card" style="--accent-color:#e8834a">
+      <div class="kpi-label">Total Cost</div>
+      <div class="kpi-value">$48.3K</div>
+      <div class="kpi-sub">Cost ratio: 34.09%</div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#7ab3f5">
+      <div class="kpi-label">Avg Profit / Unit</div>
+      <div class="kpi-value">$2.42</div>
+      <div class="kpi-sub">Across all 15 products</div>
+    </div>
+  </div>
+
+  <div class="insight-box">
+    <div class="insight-title">⚡ Executive Insights</div>
+    <ul class="insight-list">
+      <li><span>Chocolate division</span> drives 95.06% of total profit on 92.88% of revenue — the core engine</li>
+      <li><span>Kazookles</span> is the only margin-risk product: 7.69% margin with 92.31% cost ratio — critical for review</li>
+      <li><span>Top 5 Wonka Bars</span> generate 95% of all profit — high concentration, low diversification risk</li>
+      <li><span>Sugar division</span> has 7 products generating only 0.30% of revenue — portfolio rationalization needed</li>
+      <li>Overall margin of <span>65.91%</span> is excellent; consistent across 24 months (64.5%–66.7% range)</li>
+    </ul>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Revenue vs Profit by Division</div>
+      <div class="panel-sub">Absolute contribution comparison</div>
+      <div id="chart-div-bar" class="plotly-chart" style="height:280px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Gross Margin by Division</div>
+      <div class="panel-sub">Efficiency benchmark</div>
+      <div id="chart-div-margin" class="plotly-chart" style="height:280px"></div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Monthly Revenue & Profit (2024–2025)</div>
+      <div class="panel-sub">Full period trend overview</div>
+      <div id="chart-monthly-ov" class="plotly-chart" style="height:280px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Profit Share by Division</div>
+      <div class="panel-sub">Profit concentration donut</div>
+      <div id="chart-div-donut" class="plotly-chart" style="height:280px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: PRODUCTS ===== -->
+<div class="page" id="page-products">
+  <div class="page-header">
+    <div class="page-title">Product Profitability Leaderboard</div>
+    <div class="page-sub">POST /api/kpi/products · Ranked by gross profit</div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Gross Profit by Product</div>
+      <div class="panel-sub">Top to bottom ranking</div>
+      <div id="chart-prod-profit" class="plotly-chart" style="height:380px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Gross Margin % by Product</div>
+      <div class="panel-sub">Margin efficiency per product</div>
+      <div id="chart-prod-margin" class="plotly-chart" style="height:380px"></div>
+    </div>
+  </div>
+
+  <div class="panel chart-full">
+    <div class="panel-title">Revenue vs Profit Scatter</div>
+    <div class="panel-sub">Bubble size = total units sold · identify high-vol/low-margin outliers</div>
+    <div id="chart-prod-scatter" class="plotly-chart" style="height:320px"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Product Profitability Table</div>
+    <div class="panel-sub">Full leaderboard · POST /api/kpi/products</div>
+    <div style="overflow-x:auto;margin-top:8px">
+    <table class="data-table" id="product-table"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: DIVISIONS ===== -->
+<div class="page" id="page-divisions">
+  <div class="page-header">
+    <div class="page-title">Division Performance</div>
+    <div class="page-sub">POST /api/kpi/divisions · Revenue vs profit imbalance analysis</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-color:var(--choc)">
+      <div class="kpi-label">Chocolate</div>
+      <div class="kpi-value" style="color:var(--choc)">67.45%</div>
+      <div class="kpi-sub">$88,824 profit · 5 products</div>
+      <span class="kpi-tag tag-green">DOMINANT</span>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--sugar)">
+      <div class="kpi-label">Sugar</div>
+      <div class="kpi-value" style="color:var(--sugar)">66.61%</div>
+      <div class="kpi-sub">$285 profit · 7 products</div>
+      <span class="kpi-tag tag-yellow">NEGLIGIBLE VOLUME</span>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--other)">
+      <div class="kpi-label">Other</div>
+      <div class="kpi-value" style="color:var(--other)">44.84%</div>
+      <div class="kpi-sub">$4,333 profit · 3 products</div>
+      <span class="kpi-tag tag-red">LOW MARGIN</span>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--accent3)">
+      <div class="kpi-label">Portfolio</div>
+      <div class="kpi-value">65.91%</div>
+      <div class="kpi-sub">Blended gross margin</div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Revenue vs Profit by Division</div>
+      <div class="panel-sub">Revenue-profit gap reveals cost pressure</div>
+      <div id="chart-div-grouped" class="plotly-chart" style="height:300px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Revenue & Profit Share</div>
+      <div class="panel-sub">Are share proportions aligned?</div>
+      <div id="chart-div-share" class="plotly-chart" style="height:300px"></div>
+    </div>
+  </div>
+
+  <div class="chart-full panel">
+    <div class="panel-title">Division Margin Trend (Monthly)</div>
+    <div class="panel-sub">Margin stability across 24 months by division</div>
+    <div id="chart-div-trend" class="plotly-chart" style="height:300px"></div>
+  </div>
+</div>
+
+<!-- ===== PAGE: PARETO ===== -->
+<div class="page" id="page-pareto">
+  <div class="page-header">
+    <div class="page-title">Pareto / Profit Concentration</div>
+    <div class="page-sub">POST /api/kpi/pareto · 80% of profit concentrated in top products</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-color:var(--accent)">
+      <div class="kpi-label">Products for 80% Profit</div>
+      <div class="kpi-value">5 / 15</div>
+      <div class="kpi-sub">33% of SKUs = 95% of profit</div>
+      <span class="kpi-tag tag-yellow">HIGH DEPENDENCY</span>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--accent3)">
+      <div class="kpi-label">Top Product Profit Share</div>
+      <div class="kpi-value">20.72%</div>
+      <div class="kpi-sub">Wonka Bar - Scrumdiddlyumptious</div>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--other)">
+      <div class="kpi-label">Tail Products (≤0.1%)</div>
+      <div class="kpi-value">4</div>
+      <div class="kpi-sub">Nerds, Fun Dip, Kazookles, Hair Toffee</div>
+    </div>
+    <div class="kpi-card" style="--accent-color:var(--red)">
+      <div class="kpi-label">Margin-Risk Products</div>
+      <div class="kpi-value">1</div>
+      <div class="kpi-sub">Kazookles · 7.69% margin</div>
+      <span class="kpi-tag tag-red">FLAG</span>
+    </div>
+  </div>
+
+  <div class="panel chart-full">
+    <div class="panel-title">Cumulative Profit Contribution (Pareto Curve)</div>
+    <div class="panel-sub">80% threshold line · identify concentration risk</div>
+    <div id="chart-pareto-curve" class="plotly-chart" style="height:350px"></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Product Profit Contribution</div>
+      <div class="panel-sub">Individual profit share %</div>
+      <div id="chart-pareto-pie" class="plotly-chart" style="height:300px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Region Profit Ranking</div>
+      <div class="panel-sub">Cumulative profit by region</div>
+      <div id="chart-region-bar" class="plotly-chart" style="height:300px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: COST DIAGNOSTICS ===== -->
+<div class="page" id="page-cost">
+  <div class="page-header">
+    <div class="page-title">Cost vs Margin Diagnostics</div>
+    <div class="page-sub">POST /api/kpi/cost-diagnostics · Risk threshold: 40% gross margin</div>
+  </div>
+
+  <div class="panel chart-full">
+    <div class="panel-title">Cost vs Sales Scatter · Margin Encoded by Color</div>
+    <div class="panel-sub">Bubble size = total units · color = gross margin % · red zone = margin risk</div>
+    <div id="chart-cost-scatter" class="plotly-chart" style="height:380px"></div>
+  </div>
+
+  <div class="section-label">⚠ Risk Flagged Products</div>
+  <div class="risk-grid" id="risk-cards"></div>
+
+  <div class="panel">
+    <div class="panel-title">Cost Structure Table — All Products</div>
+    <div class="panel-sub">Sorted by cost ratio (highest risk first)</div>
+    <div style="overflow-x:auto;margin-top:8px">
+    <table class="data-table" id="cost-table"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PAGE: TREND ===== -->
+<div class="page" id="page-trend">
+  <div class="page-header">
+    <div class="page-title">Revenue & Margin Trend</div>
+    <div class="page-sub">POST /api/kpi/trend · Monthly & quarterly performance 2024–2025</div>
+  </div>
+
+  <div class="panel chart-full">
+    <div class="panel-title">Monthly Revenue & Gross Profit</div>
+    <div class="panel-sub">Area chart with dual axis · 24-month view</div>
+    <div id="chart-trend-area" class="plotly-chart" style="height:320px"></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <div class="panel-title">Gross Margin % by Month</div>
+      <div class="panel-sub">Margin stability analysis</div>
+      <div id="chart-trend-margin" class="plotly-chart" style="height:280px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Quarterly Revenue</div>
+      <div class="panel-sub">Quarter-over-quarter growth</div>
+      <div id="chart-quarterly" class="plotly-chart" style="height:280px"></div>
+    </div>
+  </div>
+
+  <div class="panel chart-full">
+    <div class="panel-title">Monthly Revenue by Division</div>
+    <div class="panel-sub">Stacked area — contribution of each division over time</div>
+    <div id="chart-div-stacked" class="plotly-chart" style="height:300px"></div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ============================================================
+// DATA (pre-computed from backend KPI service)
+// ============================================================
+// DATA will be fetched from backend API on page load
+let DATA = {};
+
+// ============================================================
+// API FETCH FUNCTIONS
+// ============================================================
+async function fetchFromAPI(endpoint) {
+  const baseURL = `http://${window.location.hostname}:8000`;
+  try {
+    const response = await fetch(`${baseURL}/api/kpi${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    const result = await response.json();
+    return result.data || {};
+  } catch (error) {
+    console.error(`Error fetching ${endpoint}:`, error);
+    return null;
+  }
+}
+
+async function loadDashboardData() {
+  console.log('Fetching dashboard data from backend...');
+  const [overview, products, divisions, pareto, cost, trend] = await Promise.all([
+    fetchFromAPI('/overview'),
+    fetchFromAPI('/products'),
+    fetchFromAPI('/divisions'),
+    fetchFromAPI('/pareto'),
+    fetchFromAPI('/cost-diagnostics'),
+    fetchFromAPI('/trend')
+  ]);
+  
+  // Fetch regions if available (may need adjustment based on actual endpoint)
+  let regions = [];
+  try {
+    const regionsResp = await fetchFromAPI('/pareto');
+    regions = regionsResp.regions || [];
+  } catch (e) { console.warn('Could not fetch regions'); }
+  
+  // Fetch division monthly data if available (API returns as 'division_monthly')
+  let divisionMonthly = [];
+  if (trend && trend.division_monthly) {
+    divisionMonthly = trend.division_monthly;
+  }
+  
+  // Fetch trend monthly if available (API returns as 'monthly', not 'trend_monthly')
+  let trendMonthly = [];
+  if (trend && trend.monthly) {
+    trendMonthly = trend.monthly;
+  }
+  
+  // Construct DATA object
+  DATA = {
+    overview: overview || {},
+    products: products || [],
+    divisions: divisions || [],
+    pareto: pareto || { product_pareto: [] },
+    cost_diagnostics: cost || [],
+    trend_monthly: trendMonthly,
+    division_monthly: divisionMonthly,
+    regions: regions
+  };
+  
+  console.log('Dashboard data loaded:', DATA);
+  return DATA;
+}
+
+// ============================================================
+// PLOTLY CONFIG + THEME
+// ============================================================
+const LAYOUT_BASE = {
+  paper_bgcolor: 'transparent',
+  plot_bgcolor: 'transparent',
+  font: { family: 'DM Sans, sans-serif', color: '#e8e8f0', size: 11 },
+  margin: { t: 10, b: 40, l: 50, r: 20 },
+  colorway: ['#f5c842','#6ee2b0','#e8834a','#7ab3f5','#c8854a','#f05a5a'],
+  xaxis: { gridcolor: '#2a2a3a', zerolinecolor: '#2a2a3a', tickfont: { size: 10 } },
+  yaxis: { gridcolor: '#2a2a3a', zerolinecolor: '#2a2a3a', tickfont: { size: 10 } },
+  legend: { bgcolor: 'transparent', font: { size: 10 } },
+  hoverlabel: { bgcolor: '#1a1a26', bordercolor: '#2a2a3a', font: { family: 'DM Mono, monospace', size: 11 } }
+};
+const CFG = { displayModeBar: false, responsive: true };
+const DIV_COLORS = { Chocolate: '#c8854a', Sugar: '#f5c842', Other: '#7ab3f5' };
+
+function layout(overrides) { return Object.assign({}, LAYOUT_BASE, overrides); }
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick').includes(name)) n.classList.add('active');
+  });
+}
+
+// ============================================================
+// CHART RENDERERS
+// ============================================================
+
+function renderOverview() {
+  const divs = DATA.divisions;
+  // Bar: Revenue vs Profit by division
+  Plotly.newPlot('chart-div-bar', [
+    { name: 'Revenue', x: divs.map(d=>d.Division), y: divs.map(d=>d.total_sales), type: 'bar',
+      marker: { color: divs.map(d=>DIV_COLORS[d.Division]), opacity: 0.5 }, hovertemplate: '$%{y:,.0f}<extra>Revenue</extra>' },
+    { name: 'Gross Profit', x: divs.map(d=>d.Division), y: divs.map(d=>d.total_profit), type: 'bar',
+      marker: { color: divs.map(d=>DIV_COLORS[d.Division]) }, hovertemplate: '$%{y:,.0f}<extra>Profit</extra>' }
+  ], layout({ barmode: 'group', margin:{t:10,b:30,l:60,r:10}, yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+
+  // Margin gauge-style bar
+  Plotly.newPlot('chart-div-margin', [
+    { x: divs.map(d=>d.gross_margin_pct), y: divs.map(d=>d.Division), type: 'bar', orientation:'h',
+      marker: { color: divs.map(d=> d.gross_margin_pct >= 60 ? '#6ee2b0' : d.gross_margin_pct >= 40 ? '#f5c842' : '#f05a5a') },
+      text: divs.map(d=>d.gross_margin_pct+'%'), textposition:'outside',
+      hovertemplate: '%{x:.1f}%<extra></extra>' }
+  ], layout({ margin:{t:10,b:30,l:80,r:60},
+    xaxis:{...LAYOUT_BASE.xaxis, range:[0,100], ticksuffix:'%', tickfont:{size:10}},
+    yaxis:{...LAYOUT_BASE.yaxis, tickfont:{size:11}}
+  }), CFG);
+
+  // Monthly overview
+  const m = DATA.trend_monthly;
+  Plotly.newPlot('chart-monthly-ov', [
+    { name:'Revenue', x: m.map(d=>d.period), y: m.map(d=>d.total_sales), type:'scatter', mode:'lines',
+      line:{color:'#f5c842', width:2}, fill:'tozeroy', fillcolor:'rgba(245,200,66,0.08)', hovertemplate:'$%{y:,.0f}<extra>Revenue</extra>' },
+    { name:'Gross Profit', x: m.map(d=>d.period), y: m.map(d=>d.total_profit), type:'scatter', mode:'lines',
+      line:{color:'#6ee2b0', width:2}, fill:'tozeroy', fillcolor:'rgba(110,226,176,0.08)', hovertemplate:'$%{y:,.0f}<extra>Profit</extra>' }
+  ], layout({ margin:{t:10,b:50,l:60,r:10}, yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}} }), CFG);
+
+  // Donut
+  Plotly.newPlot('chart-div-donut', [{
+    labels: divs.map(d=>d.Division), values: divs.map(d=>d.profit_share_pct),
+    type:'pie', hole:0.6,
+    marker: { colors: divs.map(d=>DIV_COLORS[d.Division]) },
+    textfont:{size:11}, hovertemplate:'%{label}<br>%{value:.1f}%<extra></extra>'
+  }], layout({ margin:{t:10,b:10,l:10,r:10}, showlegend:true,
+    legend:{x:0.7,y:0.5,font:{size:10}} }), CFG);
+}
+
+function renderProducts() {
+  const p = DATA.products;
+  const names = p.map(d => d['Product Name'].replace('Wonka Bar - ','WB '));
+  // Profit bar
+  Plotly.newPlot('chart-prod-profit', [{
+    x: p.map(d=>d.total_profit), y: names, type:'bar', orientation:'h',
+    marker: { color: p.map(d => DIV_COLORS[d.Division]) },
+    hovertemplate:'$%{x:,.0f}<extra>%{y}</extra>'
+  }], layout({ margin:{t:10,b:40,l:130,r:60},
+    xaxis:{...LAYOUT_BASE.xaxis, tickprefix:'$', tickformat:',.0f'},
+    yaxis:{...LAYOUT_BASE.yaxis, tickfont:{size:9}}, height:380 }), CFG);
+
+  // Margin bar
+  Plotly.newPlot('chart-prod-margin', [{
+    x: p.map(d=>d.gross_margin_pct), y: names, type:'bar', orientation:'h',
+    marker: { color: p.map(d => d.gross_margin_pct >= 60 ? '#6ee2b0' : d.gross_margin_pct >= 40 ? '#f5c842' : '#f05a5a') },
+    text: p.map(d=>d.gross_margin_pct+'%'), textposition:'outside',
+    hovertemplate:'%{x:.1f}%<extra>%{y}</extra>'
+  }], layout({ margin:{t:10,b:40,l:130,r:60},
+    xaxis:{...LAYOUT_BASE.xaxis, range:[0,100], ticksuffix:'%'},
+    yaxis:{...LAYOUT_BASE.yaxis, tickfont:{size:9}} }), CFG);
+
+  // Scatter
+  Plotly.newPlot('chart-prod-scatter', [{
+    x: p.map(d=>d.total_sales), y: p.map(d=>d.total_profit),
+    mode:'markers+text', type:'scatter',
+    text: names, textposition:'top center',
+    textfont: { size: 9, color: '#7878a0' },
+    marker: {
+      size: p.map(d=>Math.max(8, Math.sqrt(d.total_units)/4)),
+      color: p.map(d=>d.gross_margin_pct),
+      colorscale:[[0,'#f05a5a'],[0.4,'#f5c842'],[1,'#6ee2b0']],
+      colorbar:{title:{text:'Margin %',font:{size:10}}, thickness:10, len:0.8, tickfont:{size:9}},
+      showscale:true, line:{color:'#2a2a3a', width:1}
+    },
+    hovertemplate:'<b>%{text}</b><br>Revenue: $%{x:,.0f}<br>Profit: $%{y:,.0f}<extra></extra>'
+  }], layout({ margin:{t:20,b:50,l:70,r:80},
+    xaxis:{...LAYOUT_BASE.xaxis, title:{text:'Total Revenue ($)', font:{size:10}}, tickprefix:'$', tickformat:',.0f'},
+    yaxis:{...LAYOUT_BASE.yaxis, title:{text:'Gross Profit ($)', font:{size:10}}, tickprefix:'$', tickformat:',.0f'}
+  }), CFG);
+
+  // Table
+  const tbl = document.getElementById('product-table');
+  tbl.innerHTML = `<thead><tr>
+    <th>#</th><th>Product</th><th>Division</th><th>Factory</th>
+    <th>Revenue</th><th>Profit</th><th>Margin %</th><th>Profit/Unit</th><th>Profit Share</th><th>Status</th>
+  </tr></thead><tbody>${p.map((d,i)=>{
+    const divCls = d.Division==='Chocolate'?'choc':d.Division==='Sugar'?'sugar':'other';
+    const mBar = `<div class="margin-bar"><div class="margin-fill ${d.gross_margin_pct<40?'danger':d.gross_margin_pct<60?'warn':''}" style="width:${d.gross_margin_pct}%"></div></div>`;
+    const risk = d.margin_risk ? '<span class="pill pill-risk">RISK</span>' : '<span class="pill pill-safe">OK</span>';
+    return `<tr>
+      <td style="color:var(--muted);font-family:'DM Mono',monospace">${i+1}</td>
+      <td style="font-weight:500">${d['Product Name']}</td>
+      <td><span class="pill pill-${divCls}">${d.Division}</span></td>
+      <td style="color:var(--muted);font-size:11px">${d.Factory}</td>
+      <td style="font-family:'DM Mono',monospace">$${d.total_sales.toLocaleString()}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent3)">$${d.total_profit.toLocaleString()}</td>
+      <td>${mBar}${d.gross_margin_pct}%</td>
+      <td style="font-family:'DM Mono',monospace">$${d.profit_per_unit}</td>
+      <td style="font-family:'DM Mono',monospace">${d.profit_contribution_pct}%</td>
+      <td>${risk}</td>
+    </tr>`;
+  }).join('')}</tbody>`;
+}
+
+function renderDivisions() {
+  const d = DATA.divisions;
+  // Grouped bar
+  Plotly.newPlot('chart-div-grouped', [
+    { name:'Revenue', x:d.map(v=>v.Division), y:d.map(v=>v.total_sales), type:'bar',
+      marker:{color:d.map(v=>DIV_COLORS[v.Division]), opacity:0.45}, hovertemplate:'$%{y:,.0f}<extra>Revenue</extra>' },
+    { name:'Profit', x:d.map(v=>v.Division), y:d.map(v=>v.total_profit), type:'bar',
+      marker:{color:d.map(v=>DIV_COLORS[v.Division])}, hovertemplate:'$%{y:,.0f}<extra>Profit</extra>' }
+  ], layout({ barmode:'group', margin:{t:10,b:30,l:70,r:10},
+    yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+
+  // Share comparison
+  Plotly.newPlot('chart-div-share', [
+    { name:'Revenue Share %', x:d.map(v=>v.Division), y:d.map(v=>v.revenue_share_pct), type:'bar',
+      marker:{color:d.map(v=>DIV_COLORS[v.Division]), opacity:0.45}, hovertemplate:'%{y:.1f}%<extra>Rev Share</extra>' },
+    { name:'Profit Share %', x:d.map(v=>v.Division), y:d.map(v=>v.profit_share_pct), type:'bar',
+      marker:{color:d.map(v=>DIV_COLORS[v.Division])}, hovertemplate:'%{y:.1f}%<extra>Profit Share</extra>' }
+  ], layout({ barmode:'group', margin:{t:10,b:30,l:50,r:10},
+    yaxis:{...LAYOUT_BASE.yaxis, ticksuffix:'%'} }), CFG);
+
+  // Division margin trend
+  const divMonthly = DATA.division_monthly;
+  const divisions = ['Chocolate','Other','Sugar'];
+  const traces = divisions.map(div => {
+    const rows = divMonthly.filter(r=>r.Division===div);
+    return { name:div, x:rows.map(r=>r.period), y:rows.map(r=>r.gross_margin_pct),
+      type:'scatter', mode:'lines+markers',
+      line:{color:DIV_COLORS[div], width:2}, marker:{size:4},
+      hovertemplate:'%{y:.1f}%<extra>'+div+'</extra>' };
+  });
+  Plotly.newPlot('chart-div-trend', traces, layout({
+    margin:{t:10,b:50,l:50,r:10},
+    yaxis:{...LAYOUT_BASE.yaxis, ticksuffix:'%', range:[0,100]},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}},
+    shapes:[{ type:'line', x0:0, x1:1, xref:'paper', y0:40, y1:40,
+      line:{color:'#f05a5a', dash:'dot', width:1} }]
+  }), CFG);
+}
+
+function renderPareto() {
+  const pp = DATA.pareto.product_pareto;
+  // Pareto curve
+  Plotly.newPlot('chart-pareto-curve', [
+    { name:'Cum. Profit %', x:pp.map((_,i)=>i+1), y:pp.map(d=>d.cum_profit_pct),
+      type:'scatter', mode:'lines+markers', line:{color:'#f5c842',width:2.5}, marker:{size:6},
+      fill:'tozeroy', fillcolor:'rgba(245,200,66,0.07)',
+      hovertemplate:'Product %{x}<br>Cumulative: %{y:.1f}%<extra>Profit</extra>' },
+    { name:'Cum. Revenue %', x:pp.map((_,i)=>i+1), y:pp.map(d=>d.cum_sales_pct),
+      type:'scatter', mode:'lines', line:{color:'#7ab3f5',width:1.5,dash:'dot'},
+      hovertemplate:'Product %{x}<br>Cumulative: %{y:.1f}%<extra>Revenue</extra>' }
+  ], layout({
+    margin:{t:20,b:50,l:50,r:20},
+    xaxis:{...LAYOUT_BASE.xaxis, title:{text:'Number of Products',font:{size:10}}, dtick:1},
+    yaxis:{...LAYOUT_BASE.yaxis, ticksuffix:'%', range:[0,105]},
+    shapes:[
+      { type:'line', x0:0,x1:15,xref:'x', y0:80,y1:80, line:{color:'#f05a5a',dash:'dash',width:1.5} },
+      { type:'line', x0:5,x1:5,xref:'x', y0:0,y1:100, line:{color:'#6ee2b0',dash:'dash',width:1.5} }
+    ],
+    annotations:[
+      { x:7.5, y:82, text:'80% Threshold', showarrow:false, font:{color:'#f05a5a',size:10} },
+      { x:5.2, y:50, text:'Top 5 = 95% Profit', showarrow:false, font:{color:'#6ee2b0',size:10}, textangle:-90 }
+    ]
+  }), CFG);
+
+  // Pie
+  const topN = pp.slice(0,6);
+  const others = { 'Product Name':'Others (9)', total_profit: pp.slice(6).reduce((a,b)=>a+b.total_profit,0) };
+  const pieData = [...topN, others];
+  Plotly.newPlot('chart-pareto-pie', [{
+    labels: pieData.map(d=>d['Product Name'].replace('Wonka Bar - ','WB ')),
+    values: pieData.map(d=>d.total_profit),
+    type:'pie', hole:0.5,
+    marker:{colors:['#f5c842','#e8834a','#c8854a','#6ee2b0','#7ab3f5','#a0a0c0','#505060']},
+    hovertemplate:'%{label}<br>$%{value:,.0f}<extra></extra>'
+  }], layout({ margin:{t:10,b:10,l:10,r:10}, showlegend:true,
+    legend:{font:{size:9}} }), CFG);
+
+  // Region bar
+  const rg = DATA.regions;
+  Plotly.newPlot('chart-region-bar', [{
+    x:rg.map(r=>r.Region), y:rg.map(r=>r.total_profit), type:'bar',
+    marker:{color:['#f5c842','#6ee2b0','#e8834a','#7ab3f5']},
+    text:rg.map(r=>r.profit_share_pct+'%'), textposition:'outside',
+    hovertemplate:'%{x}<br>$%{y:,.0f}<extra></extra>'
+  }], layout({ margin:{t:30,b:30,l:60,r:20},
+    yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+}
+
+function renderCost() {
+  const cd = DATA.cost_diagnostics;
+  // Scatter
+  Plotly.newPlot('chart-cost-scatter', [{
+    x: cd.map(d=>d.total_sales), y: cd.map(d=>d.total_cost),
+    mode:'markers+text', type:'scatter',
+    text: cd.map(d=>d['Product Name'].replace('Wonka Bar - ','WB ')),
+    textposition:'top center', textfont:{size:8.5, color:'#7878a0'},
+    marker: {
+      size: cd.map(d=>Math.max(8, Math.sqrt(d.total_units)*1.2)),
+      color: cd.map(d=>d.gross_margin_pct),
+      colorscale:[[0,'#f05a5a'],[0.35,'#f5c842'],[1,'#6ee2b0']],
+      cmin:0, cmax:100,
+      colorbar:{title:{text:'Margin %',font:{size:10}}, thickness:10, len:0.8, tickfont:{size:9}},
+      showscale:true, line:{color:'#2a2a3a',width:1}
+    },
+    hovertemplate:'<b>%{text}</b><br>Sales: $%{x:,.0f}<br>Cost: $%{y:,.0f}<extra></extra>'
+  }], layout({ margin:{t:20,b:55,l:70,r:80},
+    xaxis:{...LAYOUT_BASE.xaxis, title:{text:'Total Revenue ($)',font:{size:10}}, tickprefix:'$',tickformat:',.0f'},
+    yaxis:{...LAYOUT_BASE.yaxis, title:{text:'Total Cost ($)',font:{size:10}}, tickprefix:'$',tickformat:',.0f'},
+    shapes:[{ type:'line', x0:0,x1:1,xref:'paper', y0:0,y1:1,yref:'paper',
+      line:{color:'#2a2a3a',dash:'dot',width:1} }]
+  }), CFG);
+
+  // Risk cards
+  const risky = cd.filter(d=>d.gross_margin_pct < 40).sort((a,b)=>a.gross_margin_pct-b.gross_margin_pct);
+  const riskContainer = document.getElementById('risk-cards');
+  riskContainer.innerHTML = risky.map(d=>`
+    <div class="risk-card danger">
+      <div class="risk-name" style="color:var(--red)">${d['Product Name']}</div>
+      <span class="pill pill-${d.Division==='Chocolate'?'choc':d.Division==='Sugar'?'sugar':'other'}">${d.Division}</span>
+      <div class="risk-metric"><span>Gross Margin</span><span style="color:var(--red)">${d.gross_margin_pct}%</span></div>
+      <div class="risk-metric"><span>Cost Ratio</span><span>${d.cost_ratio_pct}%</span></div>
+      <div class="risk-metric"><span>Total Sales</span><span>$${d.total_sales.toLocaleString()}</span></div>
+    </div>`).join('') || '<div style="color:var(--muted);padding:10px">No products below 40% margin threshold.</div>';
+
+  // Cost table (sorted by cost ratio desc)
+  const sorted = [...cd].sort((a,b)=>b.cost_ratio_pct-a.cost_ratio_pct);
+  const tbl = document.getElementById('cost-table');
+  tbl.innerHTML = `<thead><tr>
+    <th>Product</th><th>Division</th><th>Revenue</th><th>Cost</th><th>Gross Profit</th>
+    <th>Margin %</th><th>Cost Ratio %</th><th>Flag</th>
+  </tr></thead><tbody>${sorted.map(d=>{
+    const at_risk = d.gross_margin_pct < 40;
+    const mFill = d.gross_margin_pct < 40 ? 'danger' : d.gross_margin_pct < 60 ? 'warn' : '';
+    return `<tr>
+      <td style="font-weight:500">${d['Product Name']}</td>
+      <td><span class="pill pill-${d.Division==='Chocolate'?'choc':d.Division==='Sugar'?'sugar':'other'}">${d.Division}</span></td>
+      <td style="font-family:'DM Mono',monospace">$${d.total_sales.toLocaleString()}</td>
+      <td style="font-family:'DM Mono',monospace">$${d.total_cost.toLocaleString()}</td>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent3)">$${d.total_profit.toLocaleString()}</td>
+      <td><div class="margin-bar"><div class="margin-fill ${mFill}" style="width:${d.gross_margin_pct}%"></div></div>${d.gross_margin_pct}%</td>
+      <td style="font-family:'DM Mono',monospace;color:${d.cost_ratio_pct>60?'var(--red)':'inherit'}">${d.cost_ratio_pct}%</td>
+      <td>${at_risk ? '<span class="pill pill-risk">⚠ REVIEW</span>' : '<span class="pill pill-safe">OK</span>'}</td>
+    </tr>`;
+  }).join('')}</tbody>`;
+}
+
+function renderTrend() {
+  const m = DATA.trend_monthly;
+  // Area chart
+  Plotly.newPlot('chart-trend-area', [
+    { name:'Revenue', x:m.map(d=>d.period), y:m.map(d=>d.total_sales),
+      type:'scatter', mode:'lines', fill:'tozeroy', fillcolor:'rgba(245,200,66,0.07)',
+      line:{color:'#f5c842',width:2}, hovertemplate:'$%{y:,.0f}<extra>Revenue</extra>' },
+    { name:'Gross Profit', x:m.map(d=>d.period), y:m.map(d=>d.total_profit),
+      type:'scatter', mode:'lines', fill:'tozeroy', fillcolor:'rgba(110,226,176,0.08)',
+      line:{color:'#6ee2b0',width:2}, hovertemplate:'$%{y:,.0f}<extra>Profit</extra>' }
+  ], layout({ margin:{t:10,b:55,l:65,r:10},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}},
+    yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+
+  // Margin line
+  Plotly.newPlot('chart-trend-margin', [{
+    x:m.map(d=>d.period), y:m.map(d=>d.gross_margin_pct),
+    type:'scatter', mode:'lines+markers', line:{color:'#e8834a',width:2}, marker:{size:4},
+    hovertemplate:'%{y:.1f}%<extra>Margin</extra>'
+  }], layout({ margin:{t:10,b:55,l:55,r:10},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}},
+    yaxis:{...LAYOUT_BASE.yaxis, ticksuffix:'%', range:[60,72]},
+    shapes:[{ type:'rect', x0:0,x1:1,xref:'paper', y0:60,y1:65,
+      fillcolor:'rgba(240,90,90,0.05)', line:{width:0} }]
+  }), CFG);
+
+  // Quarterly
+  const quarters = [...new Set(m.map(d=>d.Quarter))];
+  const qtly = quarters.map(q=>{
+    const rows = m.filter(d=>d.Quarter===q);
+    return { q, s: rows.reduce((a,b)=>a+b.total_sales,0), p: rows.reduce((a,b)=>a+b.total_profit,0) };
+  });
+  Plotly.newPlot('chart-quarterly', [
+    { name:'Revenue', x:qtly.map(d=>d.q), y:qtly.map(d=>d.s), type:'bar',
+      marker:{color:'#f5c842', opacity:0.6}, hovertemplate:'$%{y:,.0f}<extra>Revenue</extra>' },
+    { name:'Profit', x:qtly.map(d=>d.q), y:qtly.map(d=>d.p), type:'bar',
+      marker:{color:'#6ee2b0'}, hovertemplate:'$%{y:,.0f}<extra>Profit</extra>' }
+  ], layout({ barmode:'group', margin:{t:10,b:55,l:60,r:10},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}},
+    yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+
+  // Division stacked
+  const dm = DATA.division_monthly;
+  const divs = ['Chocolate','Other','Sugar'];
+  const periods = [...new Set(m.map(d=>d.period))].sort();
+  const stackTraces = divs.map(div => {
+    const rows = dm.filter(r=>r.Division===div);
+    const rowMap = Object.fromEntries(rows.map(r=>[r.period, r.total_sales]));
+    return {
+      name: div, x: periods, y: periods.map(p=>rowMap[p]||0),
+      type:'scatter', mode:'lines', stackgroup:'one',
+      line:{color:DIV_COLORS[div], width:0}, fillcolor:DIV_COLORS[div]+'55',
+      hovertemplate:'$%{y:,.0f}<extra>'+div+'</extra>'
+    };
+  });
+  Plotly.newPlot('chart-div-stacked', stackTraces, layout({
+    margin:{t:10,b:55,l:65,r:10},
+    xaxis:{...LAYOUT_BASE.xaxis, tickangle:-45, tickfont:{size:9}},
+    yaxis:{...LAYOUT_BASE.yaxis, tickprefix:'$', tickformat:',.0f'} }), CFG);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('DOMContentLoaded', async () => {
+  await loadDashboardData();
+  renderOverview();
+  renderProducts();
+  renderDivisions();
+  renderPareto();
+  renderCost();
+  renderTrend();
+});
+</script>
+</body>
+</html>
